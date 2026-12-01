@@ -32,6 +32,8 @@ Author: i11 - Embedded Software, RWTH Aachen University
 #include "rtps/utils/Log.h"
 #include "rtps/utils/udpUtils.h"
 #include "netif_wasm_add.h"
+#include "rtps/communication/TcpipCoreLock.h"
+#include <cstdio>
 
 using rtps::SPDPAgent;
 using rtps::SMElement::BuildInEndpointSet;
@@ -78,8 +80,18 @@ void SPDPAgent::stop() { m_running = false; }
 
 bool SPDPAgent::applyPendingLocalIpChange()
 {
-  /* The current address is probed only on the UDP receive EINTR path.
-   * This thread consumes that result and republishes discovery state. */
+  /* chiwawa does not return EINTR after a restore; its after-restore hook
+   * only sets a flag. Re-probe the address here, on a running thread. */
+  if (netif_wasm_take_restore_refresh() != 0) {
+    TcpipCoreLock lock;
+    int status = netif_wasm_refresh();
+    /* Printed on purpose: experiments check that the hook path ran. */
+    printf("SPDP: refreshed local IP after chiwawa restore, status=%d\n", status);
+  }
+
+  /* The current address is probed on the UDP receive EINTR path (WAMR) or
+   * above (chiwawa). This thread consumes that result and republishes
+   * discovery state. */
   if (netif_wasm_take_ip_changed() == 0) {
     return false;
   }
