@@ -61,6 +61,13 @@ namespace rtps
     void stop();
 
   private:
+    enum class LocalIpChange
+    {
+      None,
+      AddressChanged,
+      RestoreRefresh
+    };
+
     Participant *mp_participant = nullptr;
     BuiltInEndpoints m_buildInEndpoints;
     bool m_running = false;
@@ -84,7 +91,8 @@ namespace rtps
     void addInlineQos();
     void addParticipantParameters();
     void endCurrentList();
-    bool applyPendingLocalIpChange();
+    LocalIpChange applyPendingLocalIpChange();
+    void sendPreemptiveAckNacksAfterRestore();
 
     static void runBroadcast(void *args);
   };

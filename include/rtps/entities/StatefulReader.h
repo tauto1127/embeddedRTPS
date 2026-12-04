@@ -46,6 +46,7 @@ public:
   void removeWriterOfParticipant(const GuidPrefix_t &guidPrefix) override;
   bool onNewHeartbeat(const SubmessageHeartbeat &msg,
                       const GuidPrefix_t &remotePrefix) override;
+  void sendPreemptiveAckNacks() override;
 
 private:
   PacketInfo

@@ -106,6 +106,9 @@ namespace rtps
     virtual bool addNewMatchedWriter(const WriterProxy &newProxy) = 0;
     virtual void removeWriter(const Guid_t &guid) = 0;
     virtual void removeWriterOfParticipant(const GuidPrefix_t &guidPrefix) = 0;
+    /* Ask each matched reliable writer for a HEARTBEAT by sending a
+     * preemptive ACKNACK. Stateless readers have nothing to request. */
+    virtual void sendPreemptiveAckNacks() {}
     bool isInitialized() { return m_is_initialized_; }
 
     bool knowWriterId(const Guid_t &guid)

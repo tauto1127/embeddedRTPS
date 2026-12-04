@@ -78,11 +78,13 @@ void SPDPAgent::start()
 
 void SPDPAgent::stop() { m_running = false; }
 
-bool SPDPAgent::applyPendingLocalIpChange()
+SPDPAgent::LocalIpChange SPDPAgent::applyPendingLocalIpChange()
 {
+  bool restore_refresh = false;
   /* chiwawa does not return EINTR after a restore; its after-restore hook
    * only sets a flag. Re-probe the address here, on a running thread. */
   if (netif_wasm_take_restore_refresh() != 0) {
+    restore_refresh = true;
     TcpipCoreLock lock;
     int status = netif_wasm_refresh();
     /* Printed on purpose: experiments check that the hook path ran. */
@@ -93,7 +95,7 @@ bool SPDPAgent::applyPendingLocalIpChange()
    * above (chiwawa). This thread consumes that result and republishes
    * discovery state. */
   if (netif_wasm_take_ip_changed() == 0) {
-    return false;
+    return LocalIpChange::None;
   }
 
   mp_participant->refreshLocalLocators();
@@ -104,7 +106,8 @@ bool SPDPAgent::applyPendingLocalIpChange()
                    m_outputBuffer.size());
   addParticipantParameters();
   SPDP_LOG("Rebuilt participant announcement after local IP change\n");
-  return true;
+  return restore_refresh ? LocalIpChange::RestoreRefresh
+                         : LocalIpChange::AddressChanged;
 }
 
 // mros::initから呼び出し　PDPパケットを送信？
@@ -119,13 +122,21 @@ void SPDPAgent::runBroadcast(void *args)
   announce();
   while (agent.m_running)
   {
-#ifdef OS_IS_FREERTOS
+#if defined(OS_IS_FREERTOS) && !defined(OS_POSIX)
     vTaskDelay(pdMS_TO_TICKS(Config::SPDP_RESEND_PERIOD_MS));
 #else
-    sys_msleep(Config::SPDP_RESEND_PERIOD_MS);
+    /* The wasm build also defines OS_IS_FREERTOS, but its delay is a host
+     * wait. Park in memory.atomic.wait instead: chiwawa re-executes the wait
+     * after a restore and re-reads the flag, so a pending refresh is handled
+     * without waiting out the rest of the period. */
+    netif_wasm_wait_restore_refresh(Config::SPDP_RESEND_PERIOD_MS);
 #endif
-    if (agent.applyPendingLocalIpChange()) {
+    const LocalIpChange change = agent.applyPendingLocalIpChange();
+    if (change != LocalIpChange::None) {
       announce();
+      if (change == LocalIpChange::RestoreRefresh) {
+        agent.sendPreemptiveAckNacksAfterRestore();
+      }
     }
     agent.m_buildInEndpoints.spdpWriter->setAllChangesToUnsent();
     if (agent.m_cycleHB == Config::SPDP_CYCLECOUNT_HEARTBEAT)
@@ -137,6 +148,24 @@ void SPDPAgent::runBroadcast(void *args)
     {
       agent.m_cycleHB++;
     }
+  }
+}
+
+void SPDPAgent::sendPreemptiveAckNacksAfterRestore()
+{
+  /* ROS 2 may still use our previous address for the first ACKNACK, so repeat
+   * after the configured delays. The values are ascending offsets from the
+   * refreshed SPDP announcement. */
+  uint16_t previous_delay_ms = 0;
+  for (uint8_t i = 0; i < Config::ACKNACK_AFTER_RESTORE_COUNT; ++i)
+  {
+    const uint16_t delay_ms = Config::ACKNACK_AFTER_RESTORE_DELAYS_MS[i];
+    if (delay_ms > previous_delay_ms)
+    {
+      sys_msleep(delay_ms - previous_delay_ms);
+      previous_delay_ms = delay_ms;
+    }
+    mp_participant->sendPreemptiveAckNacks();
   }
 }
 

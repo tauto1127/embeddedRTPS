@@ -447,6 +447,18 @@ void Participant::refreshLocalLocators()
   }
 }
 
+void Participant::sendPreemptiveAckNacks()
+{
+  /* Readers are added during initialization and never removed, so the list
+   * itself needs no lock. Each StatefulReader takes its own proxy mutex and
+   * then the lwIP core lock inside sendPacket, the same order as the receive
+   * path. */
+  for (uint8_t i = 0; i < m_numReaders; ++i)
+  {
+    m_readers[i]->sendPreemptiveAckNacks();
+  }
+}
+
 void Participant::newMessage(const uint8_t *data, DataSize_t size)
 {
   m_receiver.processMessage(data, size);

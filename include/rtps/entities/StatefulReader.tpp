@@ -266,4 +266,35 @@ bool StatefulReaderT<NetworkDriver>::onNewHeartbeat(
   return true;
 }
 
+template <class NetworkDriver>
+void StatefulReaderT<NetworkDriver>::sendPreemptiveAckNacks()
+{
+  /* Lock order: the reader mutex is held while UdpDriver::sendPacket takes
+   * TcpipCoreLock. This matches onNewHeartbeat() and the service-reply ACK
+   * path above, so the receive path never takes the two in reverse order. */
+  Lock lock(m_mutex);
+  for (WriterProxy &proxy : m_proxies)
+  {
+    PacketInfo info;
+    info.srcPort = m_packetInfo.srcPort;
+    info.destAddr = proxy.remoteLocator.getIp4Address();
+    info.destPort = proxy.remoteLocator.port;
+
+    /* Announce the next expected sample with an empty bitmap and without the
+     * FINAL flag. The reliable writer answers with a HEARTBEAT at once. */
+    SequenceNumberSet nextExpected;
+    nextExpected.base = proxy.expectedSN;
+    nextExpected.numBits = 0;
+
+    rtps::MessageFactory::addHeader(
+        info.buffer, m_attributes.endpointGuid.prefix);
+    rtps::MessageFactory::addAckNack(
+        info.buffer, proxy.remoteWriterGuid.entityId,
+        m_attributes.endpointGuid.entityId, nextExpected,
+        proxy.getNextAckNackCount(), false);
+
+    m_transport->sendPacket(info);
+  }
+}
+
 #undef SFR_VERBOSE

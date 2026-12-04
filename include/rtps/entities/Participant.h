@@ -98,6 +98,9 @@ public:
 
   void addBuiltInEndpoints(BuiltInEndpoints &endpoints);
   void refreshLocalLocators();
+  /* Send a preemptive ACKNACK from every reliable reader to every matched
+   * writer. Used after a chiwawa restore. */
+  void sendPreemptiveAckNacks();
   void newMessage(const uint8_t *data, DataSize_t size);
 
   SPDPAgent &getSPDPAgent();
