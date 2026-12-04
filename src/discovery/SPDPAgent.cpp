@@ -95,7 +95,10 @@ SPDPAgent::LocalIpChange SPDPAgent::applyPendingLocalIpChange()
    * above (chiwawa). This thread consumes that result and republishes
    * discovery state. */
   if (netif_wasm_take_ip_changed() == 0) {
-    return LocalIpChange::None;
+    /* A restore loses in-flight replies even when the address stays the same,
+     * so still announce at once and send the preemptive ACKNACKs. */
+    return restore_refresh ? LocalIpChange::RestoreRefresh
+                           : LocalIpChange::None;
   }
 
   mp_participant->refreshLocalLocators();

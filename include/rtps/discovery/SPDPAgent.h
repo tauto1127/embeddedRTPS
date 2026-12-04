@@ -64,7 +64,9 @@ namespace rtps
     enum class LocalIpChange
     {
       None,
+      /* The address changed outside a chiwawa restore (WAMR EINTR path). */
       AddressChanged,
+      /* A chiwawa restore happened; the address may or may not have changed. */
       RestoreRefresh
     };
 
