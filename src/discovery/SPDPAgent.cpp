@@ -34,6 +34,11 @@ Author: i11 - Embedded Software, RWTH Aachen University
 #include "netif_wasm_add.h"
 #include "rtps/communication/TcpipCoreLock.h"
 #include <cstdio>
+// Default to sending preemptive ACKNACKs after restore. A build-time override
+// disables only this post-restore recovery action for the control guest.
+#ifndef MROS2_PREEMPTIVE_ACKNACK
+#define MROS2_PREEMPTIVE_ACKNACK 1
+#endif
 
 using rtps::SPDPAgent;
 using rtps::SMElement::BuildInEndpointSet;
@@ -138,7 +143,9 @@ void SPDPAgent::runBroadcast(void *args)
     if (change != LocalIpChange::None) {
       announce();
       if (change == LocalIpChange::RestoreRefresh) {
+#if MROS2_PREEMPTIVE_ACKNACK
         agent.sendPreemptiveAckNacksAfterRestore();
+#endif
       }
     }
     agent.m_buildInEndpoints.spdpWriter->setAllChangesToUnsent();
