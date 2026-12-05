@@ -280,11 +280,15 @@ void StatefulReaderT<NetworkDriver>::sendPreemptiveAckNacks()
     info.destAddr = proxy.remoteLocator.getIp4Address();
     info.destPort = proxy.remoteLocator.port;
 
-    /* Announce the next expected sample with an empty bitmap and without the
-     * FINAL flag. The reliable writer answers with a HEARTBEAT at once. */
+    /* Explicitly request the next expected sample (bit 0 of the set), in the
+     * same form getMissing() uses after a HEARTBEAT. An empty set was ignored
+     * by Fast DDS 2.6 in the 2026-12-04 in-flight runs: the lost reply was
+     * resent only after the writer's next periodic HEARTBEAT. A writer that
+     * has not written that sample yet has nothing to resend. */
     SequenceNumberSet nextExpected;
     nextExpected.base = proxy.expectedSN;
-    nextExpected.numBits = 0;
+    nextExpected.numBits = 1;
+    nextExpected.bitMap[0] = uint32_t{1} << 31;
 
     rtps::MessageFactory::addHeader(
         info.buffer, m_attributes.endpointGuid.prefix);
