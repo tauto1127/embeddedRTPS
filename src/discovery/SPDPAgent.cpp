@@ -137,7 +137,11 @@ void SPDPAgent::runBroadcast(void *args)
      * wait. Park in memory.atomic.wait instead: chiwawa re-executes the wait
      * after a restore and re-reads the flag, so a pending refresh is handled
      * without waiting out the rest of the period. */
-    netif_wasm_wait_restore_refresh(Config::SPDP_RESEND_PERIOD_MS);
+    if (netif_wasm_wait_restore_refresh(Config::SPDP_RESEND_PERIOD_MS) != 0) {
+      /* Printed on purpose: experiments timestamp this line to check that the
+       * thread leaves the wait right after a restore, not after the period. */
+      printf("SPDP: woke from wait with restore refresh pending\n");
+    }
 #endif
     const LocalIpChange change = agent.applyPendingLocalIpChange();
     if (change != LocalIpChange::None) {
