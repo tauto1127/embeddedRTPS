@@ -34,10 +34,13 @@ Author: i11 - Embedded Software, RWTH Aachen University
 #include "netif_wasm_add.h"
 #include "rtps/communication/TcpipCoreLock.h"
 #include <cstdio>
-// Default to sending preemptive ACKNACKs after restore. A build-time override
-// disables only this post-restore recovery action for the control guest.
+// Preemptive ACKNACKs after restore are off by default. They request the next
+// expected sample before the writer announces it, which is outside the normal
+// HEARTBEAT-driven flow (and drew GAPs from Fast DDS on other endpoint pairs).
+// Without them a reply lost during the stop is still resent after the writer's
+// next periodic HEARTBEAT. Build with MROS2_PREEMPTIVE_ACKNACK=1 to try them.
 #ifndef MROS2_PREEMPTIVE_ACKNACK
-#define MROS2_PREEMPTIVE_ACKNACK 1
+#define MROS2_PREEMPTIVE_ACKNACK 0
 #endif
 
 using rtps::SPDPAgent;
