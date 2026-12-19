@@ -31,39 +31,6 @@ Author: i11 - Embedded Software, RWTH Aachen University
 
 using rtps::ThreadPool;
 
-namespace {
-
-bool containsDataFrag(const uint8_t *data, size_t size) {
-  // RTPS header is 20 bytes. Parse only enough submessage headers to identify
-  // DATA_FRAG (0x16); malformed packets are left to the normal RTPS parser.
-  constexpr size_t kRtpHeaderSize = 20;
-  constexpr uint8_t kDataFrag = 0x16;
-  if (data == nullptr || size <= kRtpHeaderSize) {
-    return false;
-  }
-
-  size_t offset = kRtpHeaderSize;
-  while (offset + 4 <= size) {
-    const uint8_t id = data[offset];
-    const uint8_t flags = data[offset + 1];
-    const uint16_t payload_size = (flags & 0x01) != 0
-                                      ? static_cast<uint16_t>(data[offset + 2]) |
-                                            (static_cast<uint16_t>(data[offset + 3]) << 8)
-                                      : (static_cast<uint16_t>(data[offset + 2]) << 8) |
-                                            static_cast<uint16_t>(data[offset + 3]);
-    if (id == kDataFrag) {
-      return true;
-    }
-    if (payload_size == 0 || offset + 4 + payload_size > size) {
-      return false;
-    }
-    offset += 4 + payload_size;
-  }
-  return false;
-}
-
-} // namespace
-
 #define THREAD_POOL_VERBOSE 0
 #if THREAD_POOL_VERBOSE && RTPS_GLOBAL_VERBOSE
 #define THREAD_POOL_LOG(...)
@@ -237,12 +204,6 @@ void ThreadPool::readCallback(void *args, udp_pcb *target, pbuf *pbuf,
   packet.buffer = PBufWrapper{pbuf};
   const u16_t packet_length = pbuf->tot_len;
   const Ip4Port_t local_port = target->local_port;
-
-  if (containsDataFrag(static_cast<const uint8_t *>(pbuf->payload),
-                       packet_length)) {
-    printf("[RTPS RX] DATA_FRAG: local_port=%u remote_port=%u bytes=%u\n",
-           local_port, port, packet_length);
-  }
 
   if (!pool.addNewPacket(std::move(packet))) {
     printf("[RTPS RX] DROP: incoming RTPS queue is full: local_port=%u remote_port=%u bytes=%u\n",

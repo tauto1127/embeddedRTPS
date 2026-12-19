@@ -417,15 +417,6 @@ void StatefulWriterT<NetworkDriver>::onNewAckNack(
     hash += sourceGuidPrefix.id.at(i);
   }
 
-  char bfr[20];
-  size_t size = snprintf(bfr, sizeof(bfr), "%u <= %u", msg.count.value,
-                         reader->ackNackCount.value);
-  if (!(size < sizeof(bfr)))
-  {
-    while (1)
-      ;
-  }
-
   if (msg.count.value <= reader->ackNackCount.value)
   {
 
