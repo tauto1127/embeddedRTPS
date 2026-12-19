@@ -133,11 +133,6 @@ void StatefulReaderT<NetworkDriver>::newChange(
               info.buffer, proxy.remoteWriterGuid.entityId,
               m_attributes.endpointGuid.entityId, acked, count, true);
 
-          printf("[RTPS RX] service response ACK: received=%d:%u base=%d:%u count=%d src_port=%u dst_port=%u\n",
-                 cacheChange.sn.high, cacheChange.sn.low,
-                 acked.base.high, acked.base.low, count.value,
-                 static_cast<unsigned int>(info.srcPort),
-                 static_cast<unsigned int>(info.destPort));
           m_transport->sendPacket(info);
         }
         return;

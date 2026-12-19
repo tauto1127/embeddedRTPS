@@ -411,14 +411,6 @@ void StatefulWriterT<NetworkDriver>::onNewAckNack(
     return;
   }
 
-  if (service_request_writer)
-  {
-    printf("[RTPS TX] service ACKNACK: base=%d:%u num_bits=%u bitmap=0x%08x count=%u previous_count=%u\n",
-           msg.readerSNState.base.high, msg.readerSNState.base.low,
-           msg.readerSNState.numBits, msg.readerSNState.bitMap[0],
-           msg.count.value, reader->ackNackCount.value);
-  }
-
   uint8_t hash = 0;
   for (unsigned int i = 0; i < sourceGuidPrefix.id.size(); i++)
   {
@@ -586,7 +578,6 @@ bool StatefulWriterT<NetworkDriver>::sendDataWRMulticast(
     }
 
     bool is_service_request = false;
-    uint32_t request_id = 0;
     {
       Lock lock(m_mutex);
       const CacheChange *next = m_history.getChangeBySN(snMissing);
@@ -628,13 +619,6 @@ bool StatefulWriterT<NetworkDriver>::sendDataWRMulticast(
                            next->identify.writerId.entityKey == m_attributes.endpointGuid.entityId.entityKey &&
                            next->identify.writerId.entityKind == m_attributes.endpointGuid.entityId.entityKind &&
                            next->identify.sn == next->sequenceNumber;
-      request_id = next->sequenceNumber.low;
-    }
-    if (is_service_request)
-    {
-      printf("[RTPS TX] service request SENT: request_id=%u src_port=%u dst_port=%u bytes=%u\n",
-             request_id, info.srcPort, info.destPort,
-             info.buffer.firstElement->tot_len);
     }
     m_transport->sendPacket(info);
     // Do not depend solely on the per-writer heartbeat thread.  In the WASI
@@ -712,12 +696,6 @@ void StatefulWriterT<NetworkDriver>::sendHeartBeat()
 
     info.destAddr = proxy.remoteLocator.getIp4Address();
     info.destPort = proxy.remoteLocator.port;
-    if (std::strncmp(m_attributes.topicName, "rq/", 3) == 0)
-    {
-      printf("[RTPS TX] service HEARTBEAT: first=%d:%u last=%d:%u count=%u src_port=%u dst_port=%u\n",
-             firstSN.high, firstSN.low, lastSN.high, lastSN.low,
-             m_hbCount.value, info.srcPort, info.destPort);
-    }
     m_transport->sendPacket(info);
   }
   m_hbCount.value++;
